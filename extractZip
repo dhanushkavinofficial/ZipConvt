@@ -1,0 +1,57 @@
+public void extractZip(Path zipFile, Path destinationFolder) throws IOException {
+
+    // Create destination directory if it doesn't exist
+    if (!Files.exists(destinationFolder)) {
+        Files.createDirectories(destinationFolder);
+    }
+
+    // Open ZIP file
+    try (ZipInputStream zipInputStream =
+                 new ZipInputStream(Files.newInputStream(zipFile))) {
+
+        ZipEntry entry;
+
+        // Process every file/folder inside the ZIP
+        while ((entry = zipInputStream.getNextEntry()) != null) {
+
+            Path outputPath = destinationFolder.resolve(entry.getName()).normalize();
+
+            // Prevent Zip Slip vulnerability
+            if (!outputPath.startsWith(destinationFolder)) {
+                throw new IOException("Invalid ZIP Entry: " + entry.getName());
+            }
+
+            if (entry.isDirectory()) {
+
+                // Create folder
+                Files.createDirectories(outputPath);
+
+            } else {
+
+                // Create parent directories if needed
+                if (outputPath.getParent() != null) {
+                    Files.createDirectories(outputPath.getParent());
+                }
+
+                // Copy file content
+                try (OutputStream outputStream =
+                             Files.newOutputStream(
+                                     outputPath,
+                                     StandardOpenOption.CREATE,
+                                     StandardOpenOption.TRUNCATE_EXISTING)) {
+
+                    byte[] buffer = new byte[8192];
+                    int bytesRead;
+
+                    while ((bytesRead = zipInputStream.read(buffer)) != -1) {
+                        outputStream.write(buffer, 0, bytesRead);
+                    }
+                }
+            }
+
+            zipInputStream.closeEntry();
+        }
+    }
+
+    System.out.println("ZIP extraction completed successfully.");
+}
